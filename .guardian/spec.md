@@ -16,6 +16,7 @@
 - 当前 engine 实现 `brave`（GET，x-subscription-token）、`tavily`（POST https://api.tavily.com/search，Authorization: Bearer）、`anysearch`（POST https://api.anysearch.com/v1/search，Authorization: Bearer，结果在 data.results[]，HTTP 402 表示每日免费额度耗尽）与 `firecrawl`（POST https://api.firecrawl.dev/v2/search，Authorization: Bearer，body 含 sources:["web"]，结果在 data.web[]；v1 已停用返回 410）；其它 engine 值会明确报错并被跳过。
 - count 夹在 1..20（Brave 超 20 返回 422），默认 10；不落盘 key、不在日志打印 key。
 - 所有配置字段必须声明为 volatile 并经 read() 读（非 volatile 字段 `.get()` 会抛错）。
+- 失败冷却（内存、按 provider 实例）：某 backend 失败后记入 `failures`（id → { fingerprint, until }）。每次搜索先排「健康」backend（priority 升序），再把「冷却中」的排最后（同样 priority 升序）；同一搜索里健康的全失败后，会按 priority 回到第一个冷却中的 backend 重试。成功调用会清除该 backend 的冷却；冷却到期自动回到原 priority 位置；apiKey/endpoint/engine 变了则旧冷却作废（新 key 立即生效）。冷却时长：401/403 30 分钟；402 对 anysearch 冷却到下一个 UTC 00:00 之后 1 分钟，其它引擎 30 分钟；429 5 分钟；网络错误/5xx/不可解析响应 1 分钟。取消（WEB_ABORTED）不计失败。不落盘。
 - 不缓存查询、不落盘结果、不改宿主 dsh-web 包。
 
 ## 验收
@@ -24,11 +25,12 @@
 - [ ] provider 以 id `free-search` 注册，picker 显示配置的 title（默认「免费搜索聚合」）
 - [ ] 真调用：池里多个 key 时，第一个失败会切到下一个并返回带 url 的结果（brave / tavily / anysearch / firecrawl 可混排）
 - [ ] 越界保护：count 25 被夹到 20
+- [ ] 冷却：第一个 key 失败后，同一搜索切到下一个；下一次搜索直接从健康的那个开始（跳过冷却中的第一个）；健康的全失败后再按 priority 回到第一个重试；成功/到期/换 key 会清除冷却
 - [ ] 缺 key 时给结构化错误，不回显 key
 
 ## 失败模式
 
-- 全部 key 失败 → WEB_PROVIDER_ERROR，错误文本列出每个 backend 的 id 与原因（不含 key）
+- 全部 backend 失败（健康 + 冷却都失败）→ WEB_PROVIDER_ERROR，错误文本列出每个 backend 的 id 与原因（不含 key）
 - 池为空且无顶层 apiKey → WEB_PROVIDER_CREDENTIAL_MISSING
 - 回滚：git 上一个好提交；改完 profile 配置 / 重命名插件后需重启 DSH
 
