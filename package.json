@@ -1,8 +1,8 @@
 {
-  "name": "dsh-web-search-brave",
-  "version": "0.1.0",
+  "name": "dsh-web-search-free",
+  "version": "0.2.0",
   "private": true,
-  "description": "Brave Search provider for the DSH web seam (rebuilt 2026-10-25 after the installer accident)",
+  "description": "Free-search aggregator provider for the DSH web seam: pools multiple free search API keys with failover",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
