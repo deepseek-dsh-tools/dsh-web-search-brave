@@ -13,7 +13,7 @@
 - 只注册 provider，不改 web 工具本身；注册 id 为 `free-search`（title 可在 config 覆盖）。
 - `backends[]` 是 key 池；每项 `{ id, engine, apiKey, priority, endpoint?, count?, extraSnippets?, safesearch?, country?, searchLang?, freshness?, enabled? }`，priority 小的先试。
 - 兼容旧单 key 形式：没有 `backends` 时用顶层 `apiKey`（或环境变量 DSH_WEB_SEARCH_BRAVE_API_KEY）作为唯一 backend。
-- 当前 engine 只实现 `brave`；其它 engine 值会明确报错并被跳过。
+- 当前 engine 实现 `brave`（GET，x-subscription-token）与 `tavily`（POST https://api.tavily.com/search，Authorization: Bearer）；其它 engine 值会明确报错并被跳过。
 - count 夹在 1..20（Brave 超 20 返回 422），默认 10；不落盘 key、不在日志打印 key。
 - 所有配置字段必须声明为 volatile 并经 read() 读（非 volatile 字段 `.get()` 会抛错）。
 - 不缓存查询、不落盘结果、不改宿主 dsh-web 包。
@@ -22,7 +22,7 @@
 
 - [ ] `node --check lib/index.js` → 退出码 0
 - [ ] provider 以 id `free-search` 注册，picker 显示配置的 title（默认「免费搜索聚合」）
-- [ ] 真调用：池里多个 key 时，第一个失败会切到下一个并返回带 url 的结果
+- [ ] 真调用：池里多个 key 时，第一个失败会切到下一个并返回带 url 的结果（brave 与 tavily 可混排）
 - [ ] 越界保护：count 25 被夹到 20
 - [ ] 缺 key 时给结构化错误，不回显 key
 
@@ -34,6 +34,6 @@
 
 ## 非目标
 
-- 暂不聚合非 Brave 引擎（Tavily/Exa/Keenable 等后续按 key 类型再加 adapter）
+- 暂不聚合 Exa/Keenable/SearXNG 等其它引擎（后续按 key 类型再加 adapter）
 - 不做结果重排 / 摘要
 - 不接管 web_fetch
